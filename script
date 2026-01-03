@@ -1,0 +1,153 @@
+--由XxxNetworkPingxxX汉化，原作者H_2011
+
+TextE_KEY = Enum.KeyCode.F
+local AIR_OFFSET = 2.5
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local function createGui()
+    if playerGui:FindFirstChild("AirWalk_UI") then playerGui.AirWalk_UI:Destroy() end
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "AirWalk_UI"
+    sg.ResetOnSpawn = false
+    sg.Parent = playerGui
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.fromOffset(300,130)
+    frame.Position = UDim2.new(0.5,-150,0.3,0)
+    frame.BackgroundColor3 = Color3.fromRGB(25,25,30)
+    frame.BorderSizePixel = 0
+    frame.Parent = sg
+    Instance.new("UICorner", frame)
+
+    local rainbow = Instance.new("TextLabel")
+    rainbow.Size = UDim2.new(1,0,0,36)
+    rainbow.Position = UDim2.new(0,0,0,5)
+    rainbow.BackgroundTransparency = 1
+    rainbow.Text = "由H_2011制作，由XxxNetworkPingxxX汉化"
+    rainbow.Font = Enum.Font.GothamBold
+    rainbow.TextScaled = true
+    rainbow.Parent = frame
+
+    local status = Instance.new("TextLabel")
+    status.Size = UDim2.new(1,0,0,28)
+    status.Position = UDim2.new(0,0,0,50)
+    status.BackgroundTransparency = 1
+    status.Text = "状态：关闭"
+    status.Font = Enum.Font.Gotham
+    status.TextSize = 18
+    status.TextColor3 = Color3.fromRGB(200,200,200)
+    status.Parent = frame
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,120,0,40)
+    btn.Position = UDim2.new(0.5,-60,1,-50)
+    btn.BackgroundColor3 = Color3.fromRGB(40,40,45)
+    btn.Text = "开启"
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 16
+    btn.TextColor3 = Color3.fromRGB(240,240,240)
+    btn.Parent = frame
+    Instance.new("UICorner", btn)
+
+    task.spawn(function()
+        while sg.Parent do
+            rainbow.TextColor3 = Color3.fromHSV((tick()*0.25)%1,1,1)
+            task.wait(0.05)
+        end
+    end)
+
+    local dragging, dragInput, dragStart, startPos
+    local function update(input)
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset+delta.X, startPos.Y.Scale, startPos.Y.Offset+delta.Y)
+    end
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            dragging=true
+            dragStart=input.Position
+            startPos=frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState==Enum.UserInputState.End then dragging=false end
+            end)
+        end
+    end)
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then
+            dragInput=input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input==dragInput and dragging then update(input) end
+    end)
+
+    return {Gui=sg,Btn=btn,Status=status}
+end
+
+local AirWalk = {}
+AirWalk.__index = AirWalk
+function AirWalk.new()
+    return setmetatable({enabled=false},AirWalk)
+end
+
+function AirWalk:Enable()
+    if self.enabled then return end
+    self.enabled=true
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hrp = char:WaitForChild("HumanoidRootPart")
+
+    local platform = Instance.new("Part")
+    platform.Size = Vector3.new(3,0.5,3)
+    platform.Anchored = true
+    platform.CanCollide = true
+    platform.Transparency = 0.3
+    platform.Material = Enum.Material.Neon
+    platform.Color = Color3.fromRGB(0,170,255)
+    platform.Position = hrp.Position - Vector3.new(0,hrp.Size.Y/2 + AIR_OFFSET,0)
+    platform.Parent = workspace
+    self.platform = platform
+
+    self.conn = RunService.RenderStepped:Connect(function()
+        if not char.Parent then return end
+        local hrpPos = hrp.Position
+        platform.Position = Vector3.new(hrpPos.X, hrpPos.Y - hrp.Size.Y/2 - AIR_OFFSET, hrpPos.Z)
+    end)
+end
+
+function AirWalk:Disable()
+    if not self.enabled then return end
+    self.enabled=false
+    if self.conn then self.conn:Disconnect() end
+    if self.platform then
+        self.platform:Destroy()
+        self.platform=nil
+    end
+end
+
+local ui = createGui()
+local controller = AirWalk.new()
+local function setEnabled(on)
+    if on then
+        controller:Enable()
+        ui.Btn.Text = "关闭"
+        ui.Status.Text = "状态：开启"
+    else
+        controller:Disable()
+        ui.Btn.Text = "开启"
+        ui.Status.Text = "状态：关闭"
+    end
+end
+
+ui.Btn.MouseButton1Click:Connect(function()
+    setEnabled(not controller.enabled)
+end)
+
+UserInputService.InputBegan:Connect(function(input,gp)
+    if not gp and input.KeyCode == TOGGLE_KEY then
+        setEnabled(not controller.enabled)
+    end
+end)
